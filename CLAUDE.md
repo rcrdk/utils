@@ -84,7 +84,7 @@ Type `/rcrdk-` to see the shared skills. The quality mode lives in `.claude/rule
 - Run relevant tests before pushing
 - Follow commit format: `type(scope): subject` (see [core.md](.claude/rules/rcrdk/core.md))
 - Match existing naming and file structure conventions
-- Use `gh` directly for GitHub, without aliases (see [core.md](.claude/rules/rcrdk/core.md))
+- Use `gh` directly for GitHub, with the `rcrdk` account and without aliases (see [core.md](.claude/rules/rcrdk/core.md))
 
 ### Ask first
 
