@@ -10,7 +10,7 @@ Shared React components used across routes. Route-local UI stays in `src/app/_co
 - **Props**: `interface` for simple shapes; wrap with `Readonly` in the function signature
 - **Imports**: use `@/components/...`
 
-See [react-components](../../agents/rules/react-components.mdc) for full rules (styling, accessibility, JSX conditionals).
+See [react-components](../../.claude/rules/rcrdk/react-components.md) for full rules (styling, accessibility, JSX conditionals).
 
 ## Index
 
