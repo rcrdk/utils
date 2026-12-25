@@ -16,7 +16,7 @@ pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Agent symlinks are recreated automatically on `pnpm dev` (see [README-AGENTS.md](./README-AGENTS.md)).
+Open [http://localhost:3000](http://localhost:3000). For Claude Code, see [README-AGENTS.md](./README-AGENTS.md).
 
 ## Scripts
 
@@ -58,8 +58,8 @@ src/
 | [Sentry](./src/lib/sentry/README.md)     | Error reporting and Sentry SDK configuration                                                        |
 | [Config](./src/config/README.md)         | Shared constants — auth route paths and IndexedDB store config                                      |
 | [DX](./README-DX.md)                     | Developer experience — ESLint, Prettier, Husky, lint-staged, commitlint, TypeScript, editor setup   |
-| [Agents setup](./README-AGENTS.md)       | AI agent setup — rules, slash commands, symlinks, and `agents/` directory layout                    |
-| [Agent guide](./AGENTS.md)               | Agent guide — project conventions, commands, and Next.js docs index                                 |
+| [Agents setup](./README-AGENTS.md)       | Claude Code setup — rules, skills, and updates                                                      |
+| [Agent guide](./CLAUDE.md)               | Agent guide — project conventions, commands, and Next.js docs index                                 |
 
 ## Conventions
 
@@ -68,4 +68,4 @@ src/
 - **Imports**: `@/` alias for paths under `src/`
 - **Commits**: [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): subject`)
 
-Coding rules and slash commands are committed under [agents/](./agents/), copied in from [agent-kit](https://github.com/rcrdk/agent-kit). After cloning, run `pnpm setup:agent-links` or `pnpm dev` to wire them into Cursor.
+Coding rules and skills are committed under [.claude/](./.claude/) and come from [agent-kit](https://github.com/rcrdk/agent-kit).

@@ -10,7 +10,7 @@ Shared React hooks used across routes. Route-local hooks stay colocated under `s
 - **Types**: `type` for return shapes and local types; `interface` for simple object props when needed
 - **Imports**: use `@/hooks/...`
 
-See [typescript](../../agents/rules/typescript.mdc) for type conventions.
+See [typescript](../../.claude/rules/rcrdk/typescript.md) for type conventions.
 
 ## Index
 

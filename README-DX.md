@@ -207,7 +207,7 @@ pnpm install   # installs deps + enables Husky hooks
 
 Open the project in VS Code / Cursor and accept **Install Recommended Extensions** when prompted.
 
-For AI agent setup (Cursor, Claude), see [README-AGENTS.md](./README-AGENTS.md).
+For Claude Code setup, see [README-AGENTS.md](./README-AGENTS.md).
 
 ---
 

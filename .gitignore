@@ -41,20 +41,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# agent tool symlinks and generated files (created by pnpm setup:agent-links)
-# The sources under agents/ are committed — only these generated views are ignored.
-.cursor/rules
-.cursor/skills
-.cursor/commands
-.cursor/agents
-.claude/rules
-.claude/skills
-.claude/commands
-.claude/agents
+# Claude Code personal settings
 .claude/settings.local.json
-CLAUDE.md
-.cursorrules
-agents/commit-messages.cursorrules
 
 # Codebase Memory MCP (local index — see /rcrdk-index-codebase)
 .codebase-memory/
