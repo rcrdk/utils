@@ -11,24 +11,20 @@ Shared rules and skills come from [agent-kit](https://github.com/rcrdk/agent-kit
 | [CLAUDE.md](./CLAUDE.md)                       | Main guide: conventions, structure, Next.js docs index |
 | [.claude/rules/rcrdk/](./.claude/rules/rcrdk/) | Shared coding rules                                    |
 | `.claude/skills/rcrdk-*`                       | Shared skills; type `/rcrdk-` to see them              |
-| `.claude/hooks/`                               | Blocks plain `gh`; asks before risky Git commands      |
+| `.claude/hooks/`                               | Asks before risky Git and GitHub commands              |
 | [README-DX.md](./README-DX.md)                 | Linting, formatting, Husky hooks, and editor setup     |
 
 Files whose path contains `rcrdk` belong to the kit. Put project rules in `.claude/rules/<name>.md` and project skills in `.claude/skills/<name>/SKILL.md`.
 
 ## Updating the kit
 
-Run `/rcrdk-update-agent-kit`, or from the repo root:
+Pull your [agent-kit](https://github.com/rcrdk/agent-kit) clone, then run this in Claude Code, with the path to the clone:
 
-```bash
-node ../agent-kit/scripts/install.mjs . --dry-run
+```text
+/rcrdk-update-agent-kit ../agent-kit
 ```
 
-```bash
-node ../agent-kit/scripts/install.mjs .
-```
-
-Local edits are kept, and conflicts are listed.
+Claude lists the changes and waits for your approval. Local edits are kept, and conflicts are shown so that you can choose. `.claude/agent-kit.json` records the kit version in use.
 
 ## Next.js documentation
 
