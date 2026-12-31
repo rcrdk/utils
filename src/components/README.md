@@ -14,12 +14,12 @@ See [react-components](../../.claude/rules/rcrdk/react-components.md) for full r
 
 ## Index
 
-| File                                 | Export                  | Description                                   |
-| ------------------------------------ | ----------------------- | --------------------------------------------- |
-| `auth/sign-out-button.tsx`           | `SignOutButton`         | Clears the query cache and signs out          |
-| `examples/polymorphic-component.tsx` | `PolymorphicComponent`  | Polymorphic component with an `as` prop       |
-| `examples/audio-recorder/`           | `AudioRecorder`         | Microphone recorder with transcription wiring |
-| `providers/tanstack-query.tsx`       | `TanstackQueryProvider` | TanStack Query client with IndexedDB restore  |
+| File                              | Export                  | Description                                   |
+| --------------------------------- | ----------------------- | --------------------------------------------- |
+| `auth/sign-out-button.tsx`        | `SignOutButton`         | Clears the query cache and signs out          |
+| `examples/polymorphic-component/` | `PolymorphicComponent`  | Polymorphic component with an `as` prop       |
+| `examples/audio-recorder/`        | `AudioRecorder`         | Microphone recorder with transcription wiring |
+| `providers/tanstack-query.tsx`    | `TanstackQueryProvider` | TanStack Query client with IndexedDB restore  |
 
 ## Usage
 
