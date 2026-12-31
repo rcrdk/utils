@@ -3,6 +3,7 @@ import { persistQueryClient } from '@tanstack/query-persist-client-core'
 import { defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query'
 
 import { REACT_QUERY_CONFIG } from '@/config/tanstack-query'
+import { env } from '@/lib/env'
 import { reportError } from '@/lib/sentry/report-error'
 import { queryClient } from '@/lib/tanstack-query'
 import { createQueryClientPersister } from '@/lib/tanstack-query/persister'
@@ -11,17 +12,19 @@ type StartQueryClientPersistenceParams = {
 	onRestored: VoidFunction
 }
 
-const skipCacheRestore = process.env.SKIP_CACHE_RESTORE === 'true'
+const skipCacheRestore = env.NEXT_PUBLIC_SKIP_CACHE_RESTORE === 'true'
 
-const isServer = () => typeof window === 'undefined'
-const hasIndexedDB = () => !isServer() && Boolean(window.indexedDB)
-const canPersistQueryClient = () => !skipCacheRestore && hasIndexedDB()
-const shouldWaitForRestore = (isRestored: boolean) => !skipCacheRestore && (isServer() || hasIndexedDB()) && !isRestored
+const hasIndexedDB = () => Boolean(window.indexedDB)
 
 const shouldDehydrateQuery = (query: Query) =>
 	query.meta?.persist === false ? false : defaultShouldDehydrateQuery(query)
 
 const startQueryClientPersistence = ({ onRestored }: Readonly<StartQueryClientPersistenceParams>) => {
+	if (!hasIndexedDB()) {
+		onRestored()
+		return
+	}
+
 	const persister = createQueryClientPersister()
 
 	const [unsubscribe, restorePromise] = persistQueryClient({
@@ -47,17 +50,13 @@ const startQueryClientPersistence = ({ onRestored }: Readonly<StartQueryClientPe
 }
 
 export const useQueryClientRestore = () => {
-	const [isRestored, setIsRestored] = useState(false)
+	const [isRestoring, setIsRestoring] = useState(!skipCacheRestore)
 
 	useEffect(() => {
-		if (!canPersistQueryClient()) return
+		if (skipCacheRestore) return
 
-		const unsubscribe = startQueryClientPersistence({ onRestored: () => setIsRestored(true) })
-
-		return unsubscribe
+		return startQueryClientPersistence({ onRestored: () => setIsRestoring(false) })
 	}, [])
 
-	const isWaitingForRestore = shouldWaitForRestore(isRestored)
-
-	return isWaitingForRestore
+	return isRestoring
 }

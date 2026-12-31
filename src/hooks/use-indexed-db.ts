@@ -1,69 +1,59 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { INDEXED_DB_CONFIG, type IndexedDBStoresNames } from '@/config/indexeddb'
+import type { IndexedDBStoresNames } from '@/config/indexeddb'
+import { openDatabase, promisifyRequest } from '@/lib/indexeddb'
 import { reportError } from '@/lib/sentry/report-error'
 
-const wrapRequest = <T>(request: IDBRequest<T>): Promise<T> =>
-	new Promise((resolve, reject) => {
-		request.onsuccess = () => resolve(request.result)
-		request.onerror = () => reject(request.error)
-	})
-
 export const useIndexedDB = () => {
-	const [isDatabaseReady, setIsStorageReady] = useState(false)
+	const [isDatabaseReady, setIsDatabaseReady] = useState(false)
 
 	const dbRef = useRef<IDBDatabase | null>(null)
 	const initializationRef = useRef<Promise<void> | null>(null)
-
-	const { DB_NAME, DB_VERSION, STORES } = INDEXED_DB_CONFIG
-
-	const openDB = useCallback((): Promise<IDBDatabase> => {
-		const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-		request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
-			const db = request.result
-			const oldVersion = event.oldVersion
-
-			if (oldVersion < DB_VERSION)
-				for (const storeName of Array.from(db.objectStoreNames)) db.deleteObjectStore(storeName)
-
-			STORES.map(({ name, options }) => db.createObjectStore(name, options))
-		}
-
-		return wrapRequest(request)
-	}, [DB_NAME, DB_VERSION, STORES])
+	const isMountedRef = useRef(false)
 
 	const initializeDB = useCallback(async () => {
+		if (dbRef.current) return
+
 		if (initializationRef.current) {
 			await initializationRef.current
 			return
 		}
 
-		if (dbRef.current && isDatabaseReady) return
-
-		initializationRef.current = (async () => {
-			try {
-				const db = await openDB()
-				dbRef.current = db
-				setIsStorageReady(true)
-			} catch (error) {
-				reportError({ error, message: 'Failed to open IndexedDB database' })
-				setIsStorageReady(false)
-			} finally {
-				initializationRef.current = null
-			}
-		})()
-
-		await initializationRef.current
-	}, [openDB, isDatabaseReady])
-
-	useEffect(() => {
-		if (dbRef.current) {
-			setIsStorageReady(true)
-			return
+		const handleClose = () => {
+			dbRef.current = null
+			setIsDatabaseReady(false)
 		}
 
+		const initialize = async () => {
+			try {
+				const db = await openDatabase({ onClose: handleClose })
+
+				if (!isMountedRef.current) {
+					db.close()
+					return
+				}
+
+				dbRef.current = db
+				setIsDatabaseReady(true)
+			} catch (error) {
+				reportError({ error, message: 'Failed to open IndexedDB database' })
+			}
+		}
+
+		initializationRef.current = initialize()
+		await initializationRef.current
+		initializationRef.current = null
+	}, [])
+
+	useEffect(() => {
+		isMountedRef.current = true
 		void initializeDB()
+
+		return () => {
+			isMountedRef.current = false
+			dbRef.current?.close()
+			dbRef.current = null
+		}
 	}, [initializeDB])
 
 	const getStore = (storeName: IndexedDBStoresNames, mode: IDBTransactionMode = 'readonly') => {
@@ -71,21 +61,14 @@ export const useIndexedDB = () => {
 		return dbRef.current.transaction(storeName, mode).objectStore(storeName)
 	}
 
-	const waitForReady = useCallback(async () => {
-		if (isDatabaseReady && dbRef.current) return
-
-		if (initializationRef.current) await initializationRef.current
-		else await initializeDB()
-	}, [isDatabaseReady, initializeDB])
-
 	const add = async <T>(
 		storeName: IndexedDBStoresNames,
 		value: T,
 		key?: IDBValidKey,
 	): Promise<IDBValidKey | undefined> => {
-		await waitForReady()
+		await initializeDB()
 		const store = getStore(storeName, 'readwrite')
-		return wrapRequest(store.add(value, key))
+		return promisifyRequest(store.add(value, key))
 	}
 
 	const put = async <T>(
@@ -93,9 +76,9 @@ export const useIndexedDB = () => {
 		value: T,
 		key?: IDBValidKey,
 	): Promise<IDBValidKey | undefined> => {
-		await waitForReady()
+		await initializeDB()
 		const store = getStore(storeName, 'readwrite')
-		return wrapRequest(store.put(value, key))
+		return promisifyRequest(store.put(value, key))
 	}
 
 	const upsert = async <T>(
@@ -112,29 +95,29 @@ export const useIndexedDB = () => {
 	}
 
 	const getItem = async <T>(storeName: IndexedDBStoresNames, key: IDBValidKey): Promise<T | undefined> => {
-		await waitForReady()
+		await initializeDB()
 		const store = getStore(storeName)
-		return wrapRequest(store.get(key))
+		return promisifyRequest(store.get(key))
 	}
 
 	const getAll = async <T>(storeName: IndexedDBStoresNames): Promise<T[]> => {
-		await waitForReady()
+		await initializeDB()
 		const store = getStore(storeName)
-		return wrapRequest(store.getAll())
+		return promisifyRequest(store.getAll())
 	}
 
 	const deleteItem = async (storeName: IndexedDBStoresNames, key: IDBValidKey): Promise<void> => {
-		await waitForReady()
+		await initializeDB()
 		const store = getStore(storeName, 'readwrite')
-		return wrapRequest(store.delete(key))
+		return promisifyRequest(store.delete(key))
 	}
 
 	const deleteMany = async (storeName: IndexedDBStoresNames, keys: IDBValidKey[]): Promise<void> => {
 		if (keys.length === 0) return Promise.resolve()
 
-		await waitForReady()
+		await initializeDB()
 		const store = getStore(storeName, 'readwrite')
-		await Promise.all(keys.map((key) => wrapRequest(store.delete(key))))
+		await Promise.all(keys.map((key) => promisifyRequest(store.delete(key))))
 		return undefined
 	}
 

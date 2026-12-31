@@ -1,22 +1,57 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { MICROPHONE_ERROR_MESSAGES as ERROR_MESSAGES, RECORD_BUTTON_ARIA_LABELS } from '@/constants/ui/audio-recorder'
+import { reportError } from '@/lib/sentry/report-error'
 
 const SEND_RECORDING_DELAY = 50
 const DISCARD_RECORDING_DELAY = 50
+const RECORDING_MIME_TYPE = 'audio/webm'
 
 interface UseAudioRecorderProps {
 	isTranscribing?: boolean
-	onTranscription?: (blob: Blob) => void
+	onTranscription?: (blob: Blob) => unknown
 	onError?: (error: string) => void
 	onStartRecording?: VoidFunction
 	onStopRecording?: VoidFunction
+}
+
+type StopRecordingParams = {
+	cancelled: boolean
 }
 
 const getRecordButtonAriaLabel = (isTranscribing: boolean, isRecording: boolean) => {
 	if (isTranscribing) return RECORD_BUTTON_ARIA_LABELS.SENDING
 	if (isRecording) return RECORD_BUTTON_ARIA_LABELS.STOP_AND_SEND
 	return RECORD_BUTTON_ARIA_LABELS.RECORD
+}
+
+const getOpenErrorMessage = (error: unknown) => {
+	const isPermissionDenied = error instanceof DOMException && error.name === 'NotAllowedError'
+
+	return isPermissionDenied ? ERROR_MESSAGES.PERMISSION_DENIED : ERROR_MESSAGES.INITIALIZATION
+}
+
+const isMicrophoneSupported = () => typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices)
+
+const stopStream = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop())
+
+const createRecorder = async () => {
+	const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+
+	try {
+		return new MediaRecorder(stream, { mimeType: RECORDING_MIME_TYPE })
+	} catch (error) {
+		stopStream(stream)
+		throw error
+	}
+}
+
+const closeRecorder = (recorder: MediaRecorder) => {
+	try {
+		if (recorder.state !== 'inactive') recorder.stop()
+	} finally {
+		stopStream(recorder.stream)
+	}
 }
 
 export const useAudioRecorder = ({
@@ -30,193 +65,108 @@ export const useAudioRecorder = ({
 	const recordButtonLabel = getRecordButtonAriaLabel(isTranscribing, isRecording)
 
 	const mediaRecorder = useRef<MediaRecorder | null>(null)
-	const discardTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-	const sendTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+	const isOpeningRef = useRef(false)
+	const isMountedRef = useRef(false)
+	const stopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 	const recordButtonRef = useRef<HTMLButtonElement>(null)
 
-	const getMediaRecorder = useCallback(async () => {
-		const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-		mediaRecorder.current = new MediaRecorder(stream, { mimeType: 'audio/webm' })
-	}, [])
+	const openRecorder = useCallback(async () => {
+		isOpeningRef.current = true
 
-	const convertBlobToExactMimeType = async (blob: Blob): Promise<Blob> =>
-		new Blob([await blob.arrayBuffer()], { type: 'audio/webm' })
+		try {
+			return await createRecorder()
+		} catch (error) {
+			if (isMountedRef.current) onError?.(getOpenErrorMessage(error))
+			return null
+		} finally {
+			isOpeningRef.current = false
+		}
+	}, [onError])
 
-	const checkDeviceCompatibility = useCallback(() => {
-		if (typeof navigator === 'undefined' || !navigator.mediaDevices) {
+	const startRecording = useCallback(async () => {
+		if (isOpeningRef.current || mediaRecorder.current) return
+
+		if (!isMicrophoneSupported()) {
 			onError?.(ERROR_MESSAGES.DEVICE_NOT_COMPATIBLE)
-			return false
-		}
-
-		return true
-	}, [onError])
-
-	const requestMicrophonePermission = useCallback(async () => {
-		try {
-			if (navigator.permissions) {
-				const status = await navigator.permissions.query({ name: 'microphone' as PermissionName })
-				if (status.state === 'granted') return true
-
-				if (status.state === 'denied') {
-					onError?.(ERROR_MESSAGES.PERMISSION_DENIED)
-					return false
-				}
-
-				if (status.state === 'prompt') {
-					try {
-						const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-						stream.getTracks().forEach((track) => track.stop())
-
-						return false
-					} catch {
-						onError?.(ERROR_MESSAGES.PERMISSION_DENIED)
-						return false
-					}
-				}
-			}
-
-			try {
-				const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-				stream.getTracks().forEach((track) => track.stop())
-				return false
-			} catch {
-				onError?.(ERROR_MESSAGES.PERMISSION_DENIED)
-				return false
-			}
-		} catch {
-			onError?.(ERROR_MESSAGES.PERMISSION_UNEXPECTED)
-			return false
-		}
-	}, [onError])
-
-	const initializeMediaRecorder = useCallback(async () => {
-		try {
-			await getMediaRecorder()
-			return true
-		} catch {
-			onError?.(ERROR_MESSAGES.INITIALIZATION)
-			return false
-		}
-	}, [getMediaRecorder, onError])
-
-	const initMicrophone = useCallback(async () => {
-		if (!checkDeviceCompatibility()) return false
-
-		const hasPermission = await requestMicrophonePermission()
-		if (!hasPermission) return false
-
-		return initializeMediaRecorder()
-	}, [checkDeviceCompatibility, initializeMediaRecorder, requestMicrophonePermission])
-
-	const startMediaRecording = useCallback(async () => {
-		try {
-			onStartRecording?.()
-			if (!mediaRecorder.current) return
-
-			mediaRecorder.current.start()
-		} catch {
-			setIsRecording(false)
-			onError?.(ERROR_MESSAGES.START)
-		}
-	}, [onError, onStartRecording])
-
-	const stopMediaRecorder = () => {
-		if (!mediaRecorder.current) return
-
-		mediaRecorder.current.stop()
-		mediaRecorder.current.stream.getTracks().forEach((track) => track.stop())
-	}
-
-	const stopRecording = useCallback(
-		async ({ cancelled }: { cancelled: boolean }) => {
-			onStopRecording?.()
-			setIsRecording(false)
-
-			if (!mediaRecorder.current) return
-
-			if (cancelled) {
-				stopMediaRecorder()
-				mediaRecorder.current = null
-				return
-			}
-
-			mediaRecorder.current.ondataavailable = async (e) => {
-				if (e.data.size > 0) {
-					try {
-						const convertedBlob = await convertBlobToExactMimeType(e.data)
-						onTranscription?.(convertedBlob)
-					} catch {
-						onError?.(ERROR_MESSAGES.BLOB_CONVERSION)
-					}
-				}
-			}
-
-			stopMediaRecorder()
-			mediaRecorder.current = null
-		},
-		[onTranscription, onError, onStopRecording],
-	)
-
-	const handleDiscardRecording = useCallback(() => {
-		if (discardTimeoutRef.current) clearTimeout(discardTimeoutRef.current)
-		if (sendTimeoutRef.current) clearTimeout(sendTimeoutRef.current)
-
-		discardTimeoutRef.current = setTimeout(() => {
-			setIsRecording(false)
-			stopRecording({ cancelled: true })
-			discardTimeoutRef.current = null
-		}, DISCARD_RECORDING_DELAY)
-	}, [stopRecording])
-
-	const handleSendRecording = useCallback(async () => {
-		if (discardTimeoutRef.current) clearTimeout(discardTimeoutRef.current)
-		if (sendTimeoutRef.current) clearTimeout(sendTimeoutRef.current)
-
-		sendTimeoutRef.current = setTimeout(() => {
-			setIsRecording(false)
-			stopRecording({ cancelled: false })
-			sendTimeoutRef.current = null
-		}, SEND_RECORDING_DELAY)
-	}, [stopRecording])
-
-	const handleClickStart = useCallback(async () => {
-		const micPermission = await initMicrophone()
-		if (!micPermission) return
-
-		setIsRecording(true)
-		await startMediaRecording()
-	}, [initMicrophone, startMediaRecording])
-
-	const handleMicButtonClick = useCallback(async () => {
-		if (!isRecording) {
-			await handleClickStart()
 			return
 		}
 
-		await handleSendRecording()
-	}, [handleClickStart, handleSendRecording, isRecording])
+		const recorder = await openRecorder()
+		if (!recorder) return
+
+		if (!isMountedRef.current) {
+			closeRecorder(recorder)
+			return
+		}
+
+		try {
+			recorder.start()
+		} catch {
+			closeRecorder(recorder)
+			onError?.(ERROR_MESSAGES.START)
+			return
+		}
+
+		mediaRecorder.current = recorder
+		setIsRecording(true)
+		onStartRecording?.()
+	}, [onError, onStartRecording, openRecorder])
+
+	const sendRecording = useCallback(
+		async (recording: Blob) => {
+			if (recording.size === 0) return
+
+			try {
+				await onTranscription?.(new Blob([recording], { type: RECORDING_MIME_TYPE }))
+			} catch (error) {
+				reportError({ error, message: 'Failed to handle the recorded audio' })
+			}
+		},
+		[onTranscription],
+	)
+
+	const stopRecording = useCallback(
+		({ cancelled }: Readonly<StopRecordingParams>) => {
+			const recorder = mediaRecorder.current
+			if (!recorder) return
+
+			mediaRecorder.current = null
+			setIsRecording(false)
+			onStopRecording?.()
+
+			if (!cancelled) recorder.ondataavailable = (event) => void sendRecording(event.data)
+			closeRecorder(recorder)
+		},
+		[onStopRecording, sendRecording],
+	)
+
+	const scheduleStop = useCallback(
+		({ cancelled }: Readonly<StopRecordingParams>) => {
+			if (stopTimeoutRef.current) clearTimeout(stopTimeoutRef.current)
+
+			const delay = cancelled ? DISCARD_RECORDING_DELAY : SEND_RECORDING_DELAY
+			stopTimeoutRef.current = setTimeout(() => stopRecording({ cancelled }), delay)
+		},
+		[stopRecording],
+	)
+
+	const onDiscardRecording = useCallback(() => scheduleStop({ cancelled: true }), [scheduleStop])
+
+	const onRecordButtonClick = useCallback(async () => {
+		if (isRecording) scheduleStop({ cancelled: false })
+		else await startRecording()
+	}, [isRecording, scheduleStop, startRecording])
 
 	useEffect(() => {
-		return () => {
-			if (discardTimeoutRef.current) clearTimeout(discardTimeoutRef.current)
-			if (sendTimeoutRef.current) clearTimeout(sendTimeoutRef.current)
+		isMountedRef.current = true
 
-			if (mediaRecorder.current) {
-				try {
-					if (mediaRecorder.current.state !== 'inactive') mediaRecorder.current.stop()
-					mediaRecorder.current.stream.getTracks().forEach((track) => track.stop())
-				} finally {
-					mediaRecorder.current = null
-				}
-			}
+		return () => {
+			isMountedRef.current = false
+			if (stopTimeoutRef.current) clearTimeout(stopTimeoutRef.current)
+			if (mediaRecorder.current) closeRecorder(mediaRecorder.current)
+			mediaRecorder.current = null
 		}
 	}, [])
 
-	return {
-		isRecording,
-		recordButtonLabel,
-		recordButtonRef,
-		onDiscardRecording: handleDiscardRecording,
-		onRecordButtonClick: handleMicButtonClick,
-	}
+	return { isRecording, recordButtonLabel, recordButtonRef, onDiscardRecording, onRecordButtonClick }
 }

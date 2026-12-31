@@ -18,22 +18,22 @@ See [typescript](../../.claude/rules/rcrdk/typescript.md) for type conventions.
 | ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------ |
 | `use-copy-to-clipboard.ts`     | `useCopyToClipboard`      | Copies text via the Clipboard API and tracks a short-lived `copiedToClipboard` flag              |
 | `use-debounce.ts`              | `useDebounce`             | Returns a debounced copy of a value after a delay (pass `delay <= 0` to skip debouncing)         |
-| `use-geolocation.ts`           | `useGeolocation`          | Requests the user's coordinates once via the Geolocation API                                     |
+| `use-geolocation.ts`           | `useGeolocation`          | Requests the user's coordinates once via the Geolocation API. Can be called again after an error |
 | `use-indexed-db.ts`            | `useIndexedDB`            | Opens and exposes CRUD helpers for IndexedDB stores defined in `@/config/indexeddb`              |
 | `use-intersection-observer.ts` | `useIntersectionObserver` | Observes when a ref'd element enters or leaves the viewport (or a custom root)                   |
 | `use-local-storage.ts`         | `useLocalStorage`         | Persists and retrieves Zod-validated values in `localStorage` with safe get/save/clear helpers   |
-| `use-resize-observer.ts`       | `useResizeObserver`       | Observes size changes on a ref'd element and exposes `width` and `height` from `contentRect`     |
+| `use-resize-observer.ts`       | `useResizeObserver`       | Observes size changes on a ref'd element and exposes `width` and `height` of the chosen `box`    |
 | `use-session-storage.ts`       | `useSessionStorage`       | Persists and retrieves Zod-validated values in `sessionStorage` with safe get/save/clear helpers |
-| `use-query-client-restore.ts`  | `useQueryClientRestore`   | Gates rendering until the TanStack Query IndexedDB cache is restored (skipped in tests)          |
+| `use-query-client-restore.ts`  | `useQueryClientRestore`   | Tells whether the TanStack Query IndexedDB cache is still being restored (skipped in tests)      |
 | `use-audio-recorder.ts`        | `useAudioRecorder`        | Records microphone audio via `MediaRecorder` and exposes record/discard handlers                 |
 | `use-audio-transcription.ts`   | `useAudioTranscription`   | Sends a recorded blob to a `transcribeAction` and tracks transcribing state                      |
 | `use-escape-key.ts`            | `useEscapeKey`            | Calls a callback when Escape is pressed while `enabled` is true                                  |
 
 ### `tanstack-query/`
 
-| File         | Export               | Description                              |
-| ------------ | -------------------- | ---------------------------------------- |
-| `use-foo.ts` | `useFoo`, `fetchFoo` | Example `useQuery` hook that fetches foo |
+| File         | Export   | Description                              |
+| ------------ | -------- | ---------------------------------------- |
+| `use-foo.ts` | `useFoo` | Example `useQuery` hook that fetches foo |
 
 ## Usage
 
@@ -68,13 +68,14 @@ const { onCopyToClipboard, copiedToClipboard } = useCopyToClipboard()
 ```tsx
 import { useGeolocation } from '@/hooks/use-geolocation'
 
-const { location, isRequestingLocation, onRequestLocation } = useGeolocation()
+const { location, error, isRequestingLocation, onRequestLocation } = useGeolocation()
 
 <button type="button" onClick={onRequestLocation} disabled={isRequestingLocation}>
   Use my location
 </button>
 
 {location && <span>{location.lat}, {location.lng}</span>}
+{error && <p role="alert">{error}</p>}
 ```
 
 ### `useIndexedDB` — typed store access
@@ -201,14 +202,16 @@ clearSessionValue()
 
 ### `useQueryClientRestore` — wait for offline cache restore
 
-Used by `TanstackQueryProvider`. Returns `true` while the IndexedDB cache is restoring. Set `SKIP_CACHE_RESTORE=true` to skip (Vitest does this automatically).
+Used by `TanstackQueryProvider`. Returns `true` while the IndexedDB cache is restoring. Set `NEXT_PUBLIC_SKIP_CACHE_RESTORE=true` to skip (Vitest does this automatically).
 
 ```tsx
+import { IsRestoringProvider } from '@tanstack/react-query'
+
 import { useQueryClientRestore } from '@/hooks/use-query-client-restore'
 
-const isWaitingForRestore = useQueryClientRestore()
+const isRestoring = useQueryClientRestore()
 
-if (isWaitingForRestore) return null
+return <IsRestoringProvider value={isRestoring}>{children}</IsRestoringProvider>
 ```
 
 ### `useFoo` — example TanStack Query fetch
@@ -230,7 +233,7 @@ Pass any `useQuery` option except `queryKey` and `queryFn`:
 const { foo } = useFoo({ enabled: isSignedIn, staleTime: 60_000 })
 ```
 
-Fetches from `/api/foo`. Use `fetchFoo` directly for prefetching or mutations.
+Fetches from `/api/foo`.
 
 ### `useAudioRecorder` — microphone recording
 

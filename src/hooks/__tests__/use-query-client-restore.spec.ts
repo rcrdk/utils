@@ -31,10 +31,22 @@ describe('UseQueryClientRestore', () => {
 	afterEach(() => {
 		vi.clearAllMocks()
 		vi.unstubAllEnvs()
+		vi.unstubAllGlobals()
 	})
 
-	it('should not wait when "SKIP_CACHE_RESTORE" is true', async () => {
-		vi.stubEnv('SKIP_CACHE_RESTORE', 'true')
+	it('should stop waiting when IndexedDB is not available', async () => {
+		vi.stubEnv('NEXT_PUBLIC_SKIP_CACHE_RESTORE', 'false')
+		vi.stubGlobal('indexedDB', undefined)
+
+		const useQueryClientRestore = await importUseQueryClientRestore()
+		const { result } = renderHook(() => useQueryClientRestore())
+
+		expect(result.current).toBe(false)
+		expect(persistQueryClient).not.toHaveBeenCalled()
+	})
+
+	it('should not wait when "NEXT_PUBLIC_SKIP_CACHE_RESTORE" is true', async () => {
+		vi.stubEnv('NEXT_PUBLIC_SKIP_CACHE_RESTORE', 'true')
 
 		const useQueryClientRestore = await importUseQueryClientRestore()
 		const { result } = renderHook(() => useQueryClientRestore())
@@ -44,7 +56,7 @@ describe('UseQueryClientRestore', () => {
 	})
 
 	it('should wait until restore completes when persistence is enabled', async () => {
-		vi.stubEnv('SKIP_CACHE_RESTORE', 'false')
+		vi.stubEnv('NEXT_PUBLIC_SKIP_CACHE_RESTORE', 'false')
 
 		const unsubscribe = vi.fn()
 		let resolveRestore!: VoidFunction
@@ -68,7 +80,7 @@ describe('UseQueryClientRestore', () => {
 	})
 
 	it('should stop waiting when restore fails', async () => {
-		vi.stubEnv('SKIP_CACHE_RESTORE', 'false')
+		vi.stubEnv('NEXT_PUBLIC_SKIP_CACHE_RESTORE', 'false')
 
 		const unsubscribe = vi.fn()
 		const restoreError = new Error('restore failed')
@@ -91,7 +103,7 @@ describe('UseQueryClientRestore', () => {
 	})
 
 	it('should unsubscribe on unmount', async () => {
-		vi.stubEnv('SKIP_CACHE_RESTORE', 'false')
+		vi.stubEnv('NEXT_PUBLIC_SKIP_CACHE_RESTORE', 'false')
 
 		const unsubscribe = vi.fn()
 		const restorePromise = Promise.resolve()

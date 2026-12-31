@@ -14,6 +14,8 @@ AUTH_GOOGLE_ID=
 AUTH_GOOGLE_SECRET=
 ```
 
+The three are required in production. In development, the app starts without them, but sign-in does not work.
+
 In Google Cloud Console, set the authorized redirect URI to:
 
 `http://localhost:3000/api/auth/callback/google`
@@ -47,16 +49,17 @@ Update paths in `@/config/auth`:
 ### Sign in / sign out (UI)
 
 ```tsx
-import { signInWithGoogleAction, signOutAction } from '@/app/_actions/auth'
+import { signInWithGoogleAction } from '@/app/_actions/auth'
+import { SignOutButton } from '@/components/auth/sign-out-button'
 
 <form action={signInWithGoogleAction}>
   <button type="submit">Sign in with Google</button>
 </form>
 
-<form action={signOutAction}>
-  <button type="submit">Sign out</button>
-</form>
+<SignOutButton>Sign out</SignOutButton>
 ```
+
+`SignOutButton` clears the TanStack Query cache before it calls `signOutAction`. Without that, the next user of the browser could see saved data.
 
 ### Session in Server Components
 
@@ -79,6 +82,9 @@ Use `@/utils/action/validated-actions` — it calls `getSessionUser` and redirec
 import { actionWithUser } from '@/utils/action/validated-actions'
 
 const loadProfile = actionWithUser(async (user) => user.email)
+
+const result = await loadProfile()
+if (result.success) showEmail(result.data)
 ```
 
 ## API route

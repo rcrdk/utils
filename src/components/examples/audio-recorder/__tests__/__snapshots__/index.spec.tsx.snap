@@ -7,7 +7,7 @@ exports[`AudioRecorder component > should match snapshot 1`] = `
     data-testid="audio-recorder"
   >
     <button
-      aria-label="Gravar áudio"
+      aria-label="Record audio"
       class=""
       data-testid="audio-recorder-button"
       type="button"

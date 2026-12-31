@@ -6,7 +6,7 @@
 
 Before any Next.js work, find and read the relevant documentation. Your training data is outdated — the docs are the source of truth.
 
-This project uses **Next.js 16.4.4** (App Router). Version-matched docs ship bundled in `node_modules/next/dist/docs/` — read from there before any Next.js task. Do **not** download or use `.next-docs/`; it is not needed on Next.js 16.2+.
+This project uses **Next.js 16.4.5** (App Router). Version-matched docs ship bundled in `node_modules/next/dist/docs/` — read from there before any Next.js task. Do **not** download or use `.next-docs/`; it is not needed on Next.js 16.2+.
 
 <!-- END:nextjs-agent-rules -->
 
@@ -171,18 +171,23 @@ import type { Optional } from '@/types/optional'
 ### Good utility
 
 ```typescript
-export const groupBy = <T, K extends string | number | symbol>(array: T[], key: keyof T & K): Record<K, T[]> => {
-  const groups = array.reduce<Record<K, T[]>>(
-    (acc, item) => {
-      const groupKey = item[key] as K
-      const existingGroup = acc[groupKey] ?? []
+type Groupable = PropertyKey | boolean
 
-      return { ...acc, [groupKey]: [...existingGroup, item] }
-    },
-    {} as Record<K, T[]>,
-  )
+const toGroupKey = (value: Groupable): PropertyKey => (typeof value === 'symbol' ? value : String(value))
 
-  return groups
+export const groupBy = <T extends Record<K, Groupable>, K extends keyof T>(collection: T[], key: K) => {
+  // A "Map" has no inherited keys, so values such as "constructor" are safe.
+  const groups = collection.reduce((previous, current) => {
+    const groupKey = toGroupKey(current[key])
+    const group = previous.get(groupKey)
+
+    if (group) group.push(current)
+    else previous.set(groupKey, [current])
+
+    return previous
+  }, new Map<PropertyKey, T[]>())
+
+  return Object.fromEntries(groups) as Record<PropertyKey, T[]>
 }
 ```
 

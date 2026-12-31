@@ -9,14 +9,9 @@ export const isQueryIncluded = (query: string | null | undefined, stringToCompar
 	if (!query || !stringToCompare) return false
 
 	const normalizedQuery = normalizeAndClean(query)
+	if (!normalizedQuery) return false
+
 	const normalizedStringToCompare = normalizeAndClean(stringToCompare)
 
-	const index = normalizedStringToCompare.indexOf(normalizedQuery)
-
-	if (index !== -1) {
-		const matchedSubstring = normalizedStringToCompare.slice(index, index + normalizedQuery.length)
-		return matchedSubstring.localeCompare(normalizedQuery, undefined, { sensitivity: 'base' }) === 0
-	}
-
-	return false
+	return normalizedStringToCompare.includes(normalizedQuery)
 }

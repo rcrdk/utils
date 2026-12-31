@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DiscardButton } from '@/components/examples/audio-recorder/discard-button'
+import { DISCARD_BUTTON_ARIA_LABEL } from '@/constants/ui/audio-recorder'
 
 const defaultProps = {
 	isRecording: true,
@@ -21,7 +22,7 @@ describe('DiscardButton component', () => {
 	it('should render a discard button when "isRecording" is true', () => {
 		renderDiscardButton()
 
-		const discardButton = screen.getByRole('button', { name: 'Cancelar gravação' })
+		const discardButton = screen.getByRole('button', { name: DISCARD_BUTTON_ARIA_LABEL })
 
 		expect(discardButton).toBeInTheDocument()
 	})
@@ -31,7 +32,7 @@ describe('DiscardButton component', () => {
 
 		renderDiscardButton({ onDiscard })
 
-		fireEvent.click(screen.getByRole('button', { name: 'Cancelar gravação' }))
+		fireEvent.click(screen.getByRole('button', { name: DISCARD_BUTTON_ARIA_LABEL }))
 
 		expect(onDiscard).toHaveBeenCalledTimes(1)
 	})

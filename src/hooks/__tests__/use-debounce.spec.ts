@@ -92,6 +92,17 @@ describe('UseDebounce', () => {
 		expect(result.current).toBe('b')
 	})
 
+	it('should keep the current value when the delay is turned on', () => {
+		const { result, rerender } = renderHook(({ value, delay }) => useDebounce(value, delay), {
+			initialProps: { value: 'a', delay: 0 },
+		})
+
+		rerender({ value: 'b', delay: 0 })
+		rerender({ value: 'b', delay: DEBOUNCE_DELAY })
+
+		expect(result.current).toBe('b')
+	})
+
 	it('should reset the timer when value changes before the delay elapses', () => {
 		const { result, rerender } = renderHook(({ value }) => useDebounce(value, DEBOUNCE_DELAY), {
 			initialProps: { value: 'a' },

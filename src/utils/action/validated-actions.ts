@@ -1,32 +1,46 @@
-import { redirect } from 'next/navigation'
-import type { z } from 'zod'
+import { redirect, unstable_rethrow } from 'next/navigation'
+import { z } from 'zod'
 
 import { AUTH_CONFIG } from '@/config/auth'
 import { getSessionUser } from '@/lib/auth/get-session-user'
 import { reportError } from '@/lib/sentry/report-error'
 import type { User } from '@/types/auth/user'
 
+type FieldErrors<TValues> = Partial<Record<keyof TValues, string[]>>
+
+type ActionSuccess<TOutput> = { success: true; data: TOutput }
+type ActionFailure = { success: false; error: 'UNAUTHORIZED' | 'UNEXPECTED' }
+type ActionValidationFailure<TValues> = { success: false; error: 'VALIDATION'; fieldErrors: FieldErrors<TValues> }
+
+export type ActionResult<TOutput> = ActionSuccess<TOutput> | ActionFailure
+export type ValidatedActionResult<TOutput, TValues> = ActionResult<TOutput> | ActionValidationFailure<TValues>
+
 type AuthenticatedActionOptions = {
 	disableRedirectOnError?: boolean
 }
 
-const getAuthenticatedUser = async (disableRedirectOnError: boolean): Promise<User | null> => {
-	const user = await getSessionUser()
-	const isUnauthorized = !user
+export const actionWithUser =
+	<TOutput>(action: (user: User) => Promise<TOutput>, options?: Readonly<AuthenticatedActionOptions>) =>
+	async (): Promise<ActionResult<TOutput>> => {
+		const { disableRedirectOnError = false } = options ?? {}
 
-	if (isUnauthorized && disableRedirectOnError) return null
-	if (isUnauthorized) throw new Error('UNAUTHORIZED')
+		try {
+			const user = await getSessionUser()
 
-	return user
-}
+			if (!user && disableRedirectOnError) return { success: false, error: 'UNAUTHORIZED' }
+			if (!user) redirect(AUTH_CONFIG.LOGIN_PATH)
 
-const handleUnauthorizedError = (error: unknown, disableRedirectOnError: boolean): boolean => {
-	const isUnauthorizedError = error instanceof Error && error.message === 'UNAUTHORIZED'
+			const data = await action(user)
 
-	if (isUnauthorizedError && !disableRedirectOnError) redirect(AUTH_CONFIG.LOGIN_PATH)
+			return { success: true, data }
+		} catch (error) {
+			// Next.js uses errors for "redirect" and "notFound". They must pass through.
+			unstable_rethrow(error)
+			reportError({ error })
 
-	return isUnauthorizedError
-}
+			return { success: false, error: 'UNEXPECTED' }
+		}
+	}
 
 export const validatedActionWithUser =
 	<TInput extends z.ZodRawShape, TOutput>(
@@ -34,47 +48,28 @@ export const validatedActionWithUser =
 		action: (data: z.infer<z.ZodObject<TInput>>, user: User) => Promise<TOutput>,
 		options?: Readonly<AuthenticatedActionOptions>,
 	) =>
-	async (values: z.infer<z.ZodObject<TInput>>): Promise<TOutput | null> => {
-		const { disableRedirectOnError = false } = options ?? {}
+	async (
+		values: z.infer<z.ZodObject<TInput>>,
+	): Promise<ValidatedActionResult<TOutput, z.infer<z.ZodObject<TInput>>>> => {
+		type Values = z.infer<z.ZodObject<TInput>>
 
-		try {
-			const result = schema.safeParse(values)
+		const validateAndRun = actionWithUser(
+			async (user): Promise<ActionSuccess<TOutput> | ActionValidationFailure<Values>> => {
+				const validation = await schema.safeParseAsync(values)
 
-			if (!result.success) {
-				console.error(result.error.issues)
-				return null
-			}
+				if (!validation.success) {
+					const { fieldErrors } = z.flattenError(validation.error)
+					return { success: false, error: 'VALIDATION', fieldErrors: fieldErrors as FieldErrors<Values> }
+				}
 
-			const user = await getAuthenticatedUser(disableRedirectOnError)
-			if (!user) return null
+				const data = await action(validation.data, user)
 
-			return action(result.data, user)
-		} catch (error) {
-			const isUnauthorizedError = handleUnauthorizedError(error, disableRedirectOnError)
-			if (isUnauthorizedError) return null
+				return { success: true, data }
+			},
+			options,
+		)
 
-			reportError({ error })
+		const result = await validateAndRun()
 
-			return null
-		}
-	}
-
-export const actionWithUser =
-	<T>(action: (user: User) => Promise<T>, options?: Readonly<AuthenticatedActionOptions>) =>
-	async (): Promise<T | null> => {
-		const { disableRedirectOnError = false } = options ?? {}
-
-		try {
-			const user = await getAuthenticatedUser(disableRedirectOnError)
-			if (!user) return null
-
-			return action(user)
-		} catch (error) {
-			const isUnauthorizedError = handleUnauthorizedError(error, disableRedirectOnError)
-			if (isUnauthorizedError) return null
-
-			reportError({ error })
-
-			return null
-		}
+		return result.success ? result.data : result
 	}

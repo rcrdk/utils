@@ -5,10 +5,12 @@ export const INDEXED_DB_CONFIG = {
 		{
 			name: 'chat-messages',
 			options: { keyPath: 'id', autoIncrement: true },
+			isDisposable: false,
 		},
 		{
 			name: 'react-query',
 			options: { keyPath: 'key' },
+			isDisposable: true,
 		},
 	],
 } as const

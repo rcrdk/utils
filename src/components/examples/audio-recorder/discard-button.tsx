@@ -1,3 +1,4 @@
+import { DISCARD_BUTTON_ARIA_LABEL } from '@/constants/ui/audio-recorder'
 import { cn } from '@/utils/ui/tw'
 
 interface Props {
@@ -10,7 +11,7 @@ export function DiscardButton({ isRecording, onDiscard, className }: Readonly<Pr
 	if (!isRecording) return null
 
 	return (
-		<button type="button" className={cn(className)} aria-label="Cancelar gravação" onClick={onDiscard}>
+		<button type="button" className={cn(className)} aria-label={DISCARD_BUTTON_ARIA_LABEL} onClick={onDiscard}>
 			🗑️
 		</button>
 	)

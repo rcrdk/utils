@@ -38,8 +38,8 @@ describe('isQueryIncluded', () => {
 		expect(isQueryIncluded(query, target)).toBe(false)
 	})
 
-	it('should match any target when query is whitespace-only after trim', () => {
-		expect(isQueryIncluded('   ', 'São Paulo')).toBe(true)
+	it('should return false when query is whitespace-only', () => {
+		expect(isQueryIncluded('   ', 'São Paulo')).toBe(false)
 	})
 
 	it.each([

@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -5,16 +6,11 @@ import { AUTH_CONFIG } from '@/config/auth'
 import type { User } from '@/types/auth/user'
 import { actionWithUser, validatedActionWithUser } from '@/utils/action/validated-actions'
 
-const redirect = vi.hoisted(() => vi.fn())
 const getSessionUser = vi.hoisted(() => vi.fn<() => Promise<User | null>>())
+const reportError = vi.hoisted(() => vi.fn())
 
-vi.mock('next/navigation', () => ({
-	redirect,
-}))
-
-vi.mock('@/lib/auth/get-session-user', () => ({
-	getSessionUser,
-}))
+vi.mock('@/lib/auth/get-session-user', () => ({ getSessionUser }))
+vi.mock('@/lib/sentry/report-error', () => ({ reportError }))
 
 const mockUser: User = {
 	id: '1',
@@ -26,39 +22,67 @@ const taskSchema = z.object({
 	title: z.string(),
 })
 
-describe('ValidatedActionWithUser', () => {
-	beforeEach(() => {
-		redirect.mockClear()
-		getSessionUser.mockReset()
-		getSessionUser.mockResolvedValue(mockUser)
-	})
+const loginRedirect = { digest: expect.stringContaining(`;${AUTH_CONFIG.LOGIN_PATH};`) }
 
-	it('should return the action result when input is valid', async () => {
-		const saveTask = validatedActionWithUser(taskSchema, async (data, user) => ({
-			title: data.title,
-			userId: user.id,
-		}))
+beforeEach(() => {
+	reportError.mockReset()
+	getSessionUser.mockReset()
+	getSessionUser.mockResolvedValue(mockUser)
+})
 
-		const result = await saveTask({ title: 'Follow up' })
+describe('ActionWithUser', () => {
+	it('should return the action data for an authenticated user', async () => {
+		const loadProfile = actionWithUser(async (user) => user.email)
 
-		expect(result).toEqual({ title: 'Follow up', userId: '1' })
-	})
-
-	it('should return null when validation fails', async () => {
-		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-
-		const saveTask = validatedActionWithUser(taskSchema, async (data) => data.title)
-
-		const invalidInput = { title: 123 } as unknown as z.infer<typeof taskSchema>
-		const result = await saveTask(invalidInput)
-
-		expect(result).toBeNull()
-		consoleError.mockRestore()
+		await expect(loadProfile()).resolves.toEqual({ success: true, data: 'john.doe@example.com' })
 	})
 
 	it('should redirect to login when the user is not authenticated', async () => {
 		getSessionUser.mockResolvedValue(null)
+		const action = vi.fn()
 
+		await expect(actionWithUser(action)()).rejects.toMatchObject(loginRedirect)
+		expect(action).not.toHaveBeenCalled()
+	})
+
+	it('should return "UNAUTHORIZED" when "disableRedirectOnError" is true', async () => {
+		getSessionUser.mockResolvedValue(null)
+		const action = vi.fn()
+
+		const result = await actionWithUser(action, { disableRedirectOnError: true })()
+
+		expect(result).toEqual({ success: false, error: 'UNAUTHORIZED' })
+		expect(action).not.toHaveBeenCalled()
+	})
+
+	it('should report the error and return "UNEXPECTED" when the action rejects', async () => {
+		const error = new Error('load failed')
+		const loadProfile = actionWithUser(async () => Promise.reject(error))
+
+		await expect(loadProfile()).resolves.toEqual({ success: false, error: 'UNEXPECTED' })
+		expect(reportError).toHaveBeenCalledExactlyOnceWith({ error })
+	})
+
+	it('should report the error and return "UNEXPECTED" when the session cannot be read', async () => {
+		const error = new Error('session failed')
+		getSessionUser.mockRejectedValue(error)
+		const action = vi.fn()
+
+		await expect(actionWithUser(action)()).resolves.toEqual({ success: false, error: 'UNEXPECTED' })
+		expect(reportError).toHaveBeenCalledExactlyOnceWith({ error })
+		expect(action).not.toHaveBeenCalled()
+	})
+
+	it('should let Next.js errors such as "notFound" pass through', async () => {
+		const loadProfile = actionWithUser(async () => notFound())
+
+		await expect(loadProfile()).rejects.toMatchObject({ digest: expect.stringContaining('404') })
+		expect(reportError).not.toHaveBeenCalled()
+	})
+})
+
+describe('ValidatedActionWithUser', () => {
+	it('should return the action data when input is valid', async () => {
 		const saveTask = validatedActionWithUser(taskSchema, async (data, user) => ({
 			title: data.title,
 			userId: user.id,
@@ -66,38 +90,45 @@ describe('ValidatedActionWithUser', () => {
 
 		const result = await saveTask({ title: 'Follow up' })
 
-		expect(result).toBeNull()
-		expect(redirect).toHaveBeenCalledWith(AUTH_CONFIG.LOGIN_PATH)
+		expect(result).toEqual({ success: true, data: { title: 'Follow up', userId: '1' } })
 	})
 
-	it('should reject when the action throws a non-unauthorized error', async () => {
-		const saveTask = validatedActionWithUser(taskSchema, async () => {
-			throw new Error('save failed')
+	it.each([
+		['a field', taskSchema, { title: 123 }, 'title'],
+		['a nested field', z.object({ meta: z.object({ priority: z.number() }) }), { meta: { priority: 'high' } }, 'meta'],
+	] as const)('should return "fieldErrors" when %s is invalid', async (_label, schema, values, field) => {
+		const action = vi.fn()
+
+		const result = await validatedActionWithUser(schema as z.ZodObject, action)(values)
+
+		expect(result).toEqual({
+			success: false,
+			error: 'VALIDATION',
+			fieldErrors: { [field]: [expect.any(String)] },
 		})
-
-		await expect(saveTask({ title: 'Follow up' })).rejects.toThrow('save failed')
+		expect(action).not.toHaveBeenCalled()
 	})
 
-	it('should reject when the action rejects asynchronously', async () => {
-		const saveTask = validatedActionWithUser(taskSchema, async () => Promise.reject(new Error('async save failed')))
+	it('should check the session before the input', async () => {
+		getSessionUser.mockResolvedValue(null)
+		const saveTask = validatedActionWithUser(taskSchema, async (data) => data.title)
 
-		await expect(saveTask({ title: 'Follow up' })).rejects.toThrow('async save failed')
+		await expect(saveTask({ title: 123 } as never)).rejects.toMatchObject(loginRedirect)
 	})
 
-	it('should return null when validation fails with nested schema fields', async () => {
-		const nestedSchema = z.object({
-			title: z.string(),
-			meta: z.object({ priority: z.number() }),
-		})
+	it('should return "UNAUTHORIZED" when "disableRedirectOnError" is true', async () => {
+		getSessionUser.mockResolvedValue(null)
+		const saveTask = validatedActionWithUser(taskSchema, async (data) => data.title, { disableRedirectOnError: true })
 
-		const saveTask = validatedActionWithUser(nestedSchema, async (data, user) => ({
-			title: data.title,
-			userId: user.id,
-		}))
+		await expect(saveTask({ title: 'Follow up' })).resolves.toEqual({ success: false, error: 'UNAUTHORIZED' })
+	})
 
-		const result = await saveTask({ title: 'Follow up', meta: { priority: 'high' } } as never)
+	it('should report the error and return "UNEXPECTED" when the action rejects', async () => {
+		const error = new Error('save failed')
+		const saveTask = validatedActionWithUser(taskSchema, async () => Promise.reject(error))
 
-		expect(result).toBeNull()
+		await expect(saveTask({ title: 'Follow up' })).resolves.toEqual({ success: false, error: 'UNEXPECTED' })
+		expect(reportError).toHaveBeenCalledExactlyOnceWith({ error })
 	})
 
 	it('should strip unknown fields before calling the action', async () => {
@@ -105,76 +136,6 @@ describe('ValidatedActionWithUser', () => {
 
 		const result = await saveTask({ title: 'Follow up', extra: 'ignored' } as never)
 
-		expect(result).toEqual({ title: 'Follow up' })
-	})
-
-	it('should not redirect when "disableRedirectOnError" is true', async () => {
-		getSessionUser.mockResolvedValue(null)
-
-		const saveTask = validatedActionWithUser(
-			taskSchema,
-			async (data, user) => ({
-				title: data.title,
-				userId: user.id,
-			}),
-			{ disableRedirectOnError: true },
-		)
-
-		const result = await saveTask({ title: 'Follow up' })
-
-		expect(result).toBeNull()
-		expect(redirect).not.toHaveBeenCalled()
-	})
-})
-
-describe('ActionWithUser', () => {
-	beforeEach(() => {
-		redirect.mockClear()
-		getSessionUser.mockReset()
-		getSessionUser.mockResolvedValue(mockUser)
-	})
-
-	it('should return the action result for an authenticated user', async () => {
-		const loadProfile = actionWithUser(async (user) => user.email)
-
-		const result = await loadProfile()
-
-		expect(result).toBe('john.doe@example.com')
-	})
-
-	it('should redirect to login when the user is not authenticated', async () => {
-		getSessionUser.mockResolvedValue(null)
-
-		const loadProfile = actionWithUser(async (user) => user.email)
-
-		const result = await loadProfile()
-
-		expect(result).toBeNull()
-		expect(redirect).toHaveBeenCalledWith(AUTH_CONFIG.LOGIN_PATH)
-	})
-
-	it('should not redirect when "disableRedirectOnError" is enabled', async () => {
-		getSessionUser.mockResolvedValue(null)
-
-		const loadProfile = actionWithUser(async (user) => user.email, { disableRedirectOnError: true })
-
-		const result = await loadProfile()
-
-		expect(result).toBeNull()
-		expect(redirect).not.toHaveBeenCalled()
-	})
-
-	it('should reject when the action throws a non-unauthorized error', async () => {
-		const loadProfile = actionWithUser(async () => {
-			throw new Error('load failed')
-		})
-
-		await expect(loadProfile()).rejects.toThrow('load failed')
-	})
-
-	it('should reject when the action rejects asynchronously', async () => {
-		const loadProfile = actionWithUser(async () => Promise.reject(new Error('async load failed')))
-
-		await expect(loadProfile()).rejects.toThrow('async load failed')
+		expect(result).toEqual({ success: true, data: { title: 'Follow up' } })
 	})
 })

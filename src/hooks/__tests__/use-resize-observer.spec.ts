@@ -35,7 +35,12 @@ describe('UseResizeObserver', () => {
 					disconnect: this.disconnect,
 					trigger: (width: number, height: number) => {
 						this.callback(
-							[{ contentRect: { width, height } } as ResizeObserverEntry],
+							[
+								{
+									contentRect: { width, height },
+									borderBoxSize: [{ inlineSize: width + 20, blockSize: height + 10 }],
+								} as unknown as ResizeObserverEntry,
+							],
 							this as unknown as ResizeObserver,
 						)
 					},
@@ -107,6 +112,17 @@ describe('UseResizeObserver', () => {
 		const observerInstance = observerInstances.at(0)
 
 		expect(observerInstance?.observe).toHaveBeenCalledWith(defaultParams.ref.current, { box: 'border-box' })
+	})
+
+	it('should return the border box size when "box" is "border-box"', () => {
+		const { result } = renderHook(() => useResizeObserver({ ...defaultParams, box: 'border-box' }))
+
+		act(() => {
+			observerInstances.at(0)?.trigger(320, 240)
+		})
+
+		expect(result.current.width).toBe(340)
+		expect(result.current.height).toBe(250)
 	})
 
 	it('should update dimensions on successive resize events', () => {

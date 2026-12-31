@@ -97,6 +97,22 @@ describe('UseGeolocation', () => {
 		expect(result.current.location).toBeNull()
 	})
 
+	it('should expose the error and allow a new request after a failure', () => {
+		mockGeolocationError('timeout')
+
+		const { result } = renderGeolocationHook()
+
+		requestLocation(result)
+
+		expect(result.current.error).toBe('timeout')
+
+		mockGeolocationSuccess()
+		requestLocation(result)
+
+		expect(result.current.error).toBeNull()
+		expect(result.current.location).toEqual({ lat: '-23.5', lng: '-46.6' })
+	})
+
 	it('should report an error when geolocation is not supported', () => {
 		Reflect.deleteProperty(navigator, 'geolocation')
 
@@ -105,6 +121,7 @@ describe('UseGeolocation', () => {
 		requestLocation(result)
 
 		expect(getCurrentPosition).not.toHaveBeenCalled()
+		expect(result.current.error).toBe('Geolocation is not supported')
 		expect(consoleError).toHaveBeenCalledWith('Failed to retrieve location', 'Geolocation is not supported')
 	})
 

@@ -5,7 +5,7 @@ exports[`DiscardButton component > should match snapshot when "isRecording" is h
 exports[`DiscardButton component > should match snapshot when "isRecording" is recording 1`] = `
 <div>
   <button
-    aria-label="Cancelar gravação"
+    aria-label="Discard recording"
     class=""
     type="button"
   >

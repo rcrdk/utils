@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MICROPHONE_ERROR_MESSAGES, RECORD_BUTTON_ARIA_LABELS } from '@/constants/ui/audio-recorder'
 import { useAudioRecorder } from '@/hooks/use-audio-recorder'
 
+const reportError = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/sentry/report-error', () => ({ reportError }))
+
 const SEND_RECORDING_DELAY = 50
 
 type MockMediaRecorderInstance = {
@@ -55,19 +59,14 @@ const renderRecorderHook = (options: Partial<typeof defaultOptions & { isTranscr
 describe('UseAudioRecorder', () => {
 	let mediaRecorderMock: ReturnType<typeof createMockMediaRecorder>
 	let getUserMedia: ReturnType<typeof vi.fn>
-	let queryPermission: ReturnType<typeof vi.fn>
 
 	beforeEach(() => {
 		vi.useFakeTimers()
 		mediaRecorderMock = createMockMediaRecorder()
 		getUserMedia = vi.fn().mockResolvedValue(mediaRecorderMock.mockStream)
-		queryPermission = vi.fn().mockResolvedValue({ state: 'granted' })
 
 		vi.stubGlobal('MediaRecorder', mediaRecorderMock.MockMediaRecorder)
-		Object.assign(navigator, {
-			mediaDevices: { getUserMedia },
-			permissions: { query: queryPermission },
-		})
+		Object.assign(navigator, { mediaDevices: { getUserMedia } })
 	})
 
 	afterEach(() => {
@@ -103,7 +102,7 @@ describe('UseAudioRecorder', () => {
 	})
 
 	it('should call "onError" with "MICROPHONE_ERROR_MESSAGES.PERMISSION_DENIED" when microphone permission is denied', async () => {
-		queryPermission.mockResolvedValue({ state: 'denied' })
+		getUserMedia.mockRejectedValue(new DOMException('denied', 'NotAllowedError'))
 		const onError = vi.fn()
 
 		const { result } = renderRecorderHook({ onError })
@@ -170,5 +169,84 @@ describe('UseAudioRecorder', () => {
 
 		expect(onTranscription).not.toHaveBeenCalled()
 		expect(result.current.isRecording).toBe(false)
+	})
+
+	it('should ask for the microphone only once per recording', async () => {
+		const { result } = renderRecorderHook()
+
+		await act(async () => {
+			await result.current.onRecordButtonClick()
+		})
+
+		expect(getUserMedia).toHaveBeenCalledTimes(1)
+	})
+
+	it('should open one microphone when the button is clicked twice while it opens', async () => {
+		const { result } = renderRecorderHook()
+
+		await act(async () => {
+			await Promise.all([result.current.onRecordButtonClick(), result.current.onRecordButtonClick()])
+		})
+
+		expect(getUserMedia).toHaveBeenCalledTimes(1)
+		expect(result.current.isRecording).toBe(true)
+	})
+
+	it('should turn off the microphone when it opens after unmount', async () => {
+		const onStartRecording = vi.fn()
+		const { result, unmount } = renderRecorderHook({ onStartRecording })
+
+		const click = result.current.onRecordButtonClick()
+		unmount()
+		await click
+
+		expect(mediaRecorderMock.mockTrack.stop).toHaveBeenCalledTimes(1)
+		expect(onStartRecording).not.toHaveBeenCalled()
+	})
+
+	it('should turn off the microphone on unmount while recording', async () => {
+		const { result, unmount } = renderRecorderHook()
+
+		await act(async () => {
+			await result.current.onRecordButtonClick()
+		})
+		unmount()
+
+		expect(mediaRecorderMock.mockTrack.stop).toHaveBeenCalledTimes(1)
+	})
+
+	it('should turn off the microphone and call "onError" when "MediaRecorder" cannot be created', async () => {
+		vi.stubGlobal(
+			'MediaRecorder',
+			vi.fn(function FailingMediaRecorder() {
+				throw new DOMException('mime type', 'NotSupportedError')
+			}),
+		)
+		const onError = vi.fn()
+		const { result } = renderRecorderHook({ onError })
+
+		await act(async () => {
+			await result.current.onRecordButtonClick()
+		})
+
+		expect(onError).toHaveBeenCalledExactlyOnceWith(MICROPHONE_ERROR_MESSAGES.INITIALIZATION)
+		expect(mediaRecorderMock.mockTrack.stop).toHaveBeenCalledTimes(1)
+	})
+
+	it('should report the error when "onTranscription" rejects', async () => {
+		const error = new Error('transcription failed')
+		const { result } = renderRecorderHook({ onTranscription: vi.fn().mockRejectedValue(error) })
+
+		await act(async () => {
+			await result.current.onRecordButtonClick()
+		})
+		await act(async () => {
+			await result.current.onRecordButtonClick()
+		})
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(SEND_RECORDING_DELAY)
+		})
+
+		expect(reportError).toHaveBeenCalledWith({ error, message: 'Failed to handle the recorded audio' })
 	})
 })
