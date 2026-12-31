@@ -1,78 +1,101 @@
-# rcrdk/utils
+# utils
 
-Personal utilities collection with a [Next.js 16](https://nextjs.org) app shell for local development and demos. Reusable code lives under `src/`; routing and route-local UI stay in `src/app/`.
+React hooks, TypeScript helpers and Next.js wrappers that I reuse between projects. It is not an npm package: copy the file you need, with its tests.
 
-## Tech stack
+![React 19](https://img.shields.io/badge/React%2019-05122A?style=flat&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-05122A?style=flat&logo=typescript&logoColor=3178C6)
+![Next.js 16](https://img.shields.io/badge/Next.js%2016-05122A?style=flat&logo=nextdotjs&logoColor=white)
+![TanStack Query](https://img.shields.io/badge/TanStack%20Query-05122A?style=flat&logo=reactquery&logoColor=FF4154)
+![Zod](https://img.shields.io/badge/Zod-05122A?style=flat&logo=zod&logoColor=3E67B1)
+![Auth.js](https://img.shields.io/badge/Auth.js-05122A?style=flat)
+![Sentry](https://img.shields.io/badge/Sentry-05122A?style=flat&logo=sentry&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-05122A?style=flat&logo=vitest&logoColor=6E9F18)
 
-- **Framework**: Next.js 16 (App Router)
-- **Language**: TypeScript (strict)
-- **Styling**: Tailwind CSS v4
-- **Package manager**: pnpm
+## 👀 A quick look
 
-## Getting started
+**A server action that checks the session and the input:**
+
+```ts
+const taskSchema = z.object({ title: z.string().min(1) })
+
+const saveTask = validatedActionWithUser(taskSchema, async (data, user) => {
+  return { title: data.title, userId: user.id }
+})
+
+const result = await saveTask({ title: 'Follow up' })
+
+if (result.success) showTask(result.data)
+else if (result.error === 'VALIDATION') showFieldErrors(result.fieldErrors)
+```
+
+**Browser storage that validates what it reads:**
+
+```tsx
+const { getLocalValue, saveLocalValue } = useLocalStorage({
+  localStorageKey: 'user-preferences',
+  schema: z.object({ theme: z.enum(['light', 'dark']) }),
+})
+
+saveLocalValue({ theme: 'dark' })
+const preferences = getLocalValue() // typed, and ignored when invalid
+```
+
+**Small helpers that handle accents:**
+
+```ts
+generateSlug('São Paulo & Região') // 'sao-paulo-regiao'
+isQueryIncluded('sao', 'São Paulo') // true
+```
+
+## 📦 What is inside
+
+| Folder                                   | What it has                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| [Hooks](./src/hooks/README.md)           | 12 hooks: debounce, clipboard, validated storage, observers, geolocation, IndexedDB, audio recording and more |
+| [Utils](./src/utils/README.md)           | `groupBy`, `generateSlug`, `isQueryIncluded`, `cn`, `composeProviders` and the server action wrappers         |
+| [Lib](./src/lib/README.md)               | Setup for Auth.js, Sentry, TanStack Query and IndexedDB                                                       |
+| [Components](./src/components/README.md) | Examples: an audio recorder and a polymorphic component with an `as` prop                                     |
+
+Each guide has the full list and usage examples.
+
+## 📋 How to use it
+
+1. Copy the file, and its spec from `__tests__/`.
+2. Check its imports. `useDebounce`, `groupBy` and `generateSlug` need nothing else from this repository. Others use `reportError`, which you can copy too or replace with your own.
+3. Adjust the `@/` alias if your project uses another one.
+
+## 🧠 Technical decisions
+
+- **Copy, not install.** Each project owns its copy and can change it, with no package version to follow.
+- **Session before input.** The action wrappers check who is calling before they validate the data. Errors come back as typed results, and `redirect` and `notFound` still work.
+- **Stored data is not trusted.** The storage hooks validate with Zod, so old or corrupt values do not reach the app.
+- **The query cache survives a reload.** TanStack Query data is kept in IndexedDB. The page renders at once, and queries wait for the cache to be restored. Signing out clears it.
+
+## 🧪 Tests
+
+242 tests in 33 files, with Vitest and Testing Library. CI runs formatting, lint, types, tests and the build.
+
+## ⚙️ Run it locally
+
+The Next.js app is only a place to develop and try the code.
 
 ```bash
+git clone https://github.com/rcrdk/utils.git
+cd utils
 pnpm install
 pnpm dev
 ```
 
-A production build needs `AUTH_SECRET`, `AUTH_GOOGLE_ID`, and `AUTH_GOOGLE_SECRET`. See [.env.example](./.env.example). Set `SKIP_ENV_VALIDATION=true` to build without them.
+No keys are needed for development. A production build needs the Auth.js variables in [.env.example](./.env.example), or `SKIP_ENV_VALIDATION=true`.
 
-Open [http://localhost:3000](http://localhost:3000). For Claude Code, see [README-AGENTS.md](./README-AGENTS.md).
+| Command          | What it does       |
+| ---------------- | ------------------ |
+| `pnpm test:run`  | Run the tests once |
+| `pnpm typecheck` | Type check         |
+| `pnpm lint`      | ESLint             |
+| `pnpm build`     | Production build   |
 
-## Scripts
-
-| Command          | Description                     |
-| ---------------- | ------------------------------- |
-| `pnpm dev`       | Start the Next.js dev server    |
-| `pnpm build`     | Production build                |
-| `pnpm typecheck` | Run TypeScript (`tsc --noEmit`) |
-| `pnpm lint`      | Lint `src/**/*.{ts,tsx}`        |
-| `pnpm lint:fix`  | Lint with auto-fix              |
-| `pnpm test`      | Run Vitest in watch mode        |
-| `pnpm test:run`  | Run Vitest once (CI)            |
-
-See [README-DX.md](./README-DX.md) for the full tooling reference (Prettier, Husky, commitlint, editor setup).
-
-## Project structure
-
-```
-src/
-├── app/          # Next.js App Router — pages, layout, route-local UI
-├── components/   # Shared React components
-├── config/       # App configuration (auth routes, IndexedDB)
-├── hooks/        # Shared React hooks
-├── lib/          # Third-party wrappers (auth, Sentry, TanStack Query, IndexedDB)
-├── types/        # Shared TypeScript types
-├── utils/        # Pure utility functions
-└── styles/       # Global CSS and design tokens
-```
-
-## Documentation
-
-| Guide                                    | Description                                                                                         |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| [Utils](./src/utils/README.md)           | Pure helpers by domain — `groupBy`, `generateSlug`, `cn`, authenticated server action wrappers      |
-| [Components](./src/components/README.md) | Shared React components — conventions, index, and usage (e.g. polymorphic `Text` with an `as` prop) |
-| [Hooks](./src/hooks/README.md)           | Shared React hooks — debounce, storage, observers, geolocation, IndexedDB, and more                 |
-| [Lib](./src/lib/README.md)               | Third-party integrations — Auth.js, Sentry, TanStack Query, and IndexedDB wrappers                  |
-| [Auth](./src/lib/auth/README.md)         | Google OAuth setup, session helpers, and protected action integration                               |
-| [Sentry](./src/lib/sentry/README.md)     | Error reporting and Sentry SDK configuration                                                        |
-| [Config](./src/config/README.md)         | Shared constants — auth route paths and IndexedDB store config                                      |
-| [DX](./README-DX.md)                     | Developer experience — ESLint, Prettier, Husky, lint-staged, commitlint, TypeScript, editor setup   |
-| [Agents setup](./README-AGENTS.md)       | Claude Code setup — rules, skills, and updates                                                      |
-| [Agent guide](./CLAUDE.md)               | Agent guide — project conventions, commands, and Next.js docs index                                 |
-
-## Conventions
-
-- **File names**: kebab-case
-- **Exports**: named only — no default exports
-- **Imports**: `@/` alias for paths under `src/`
-- **Commits**: [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): subject`)
-
-Coding rules and skills are committed under [.claude/](./.claude/) and come from [agent-kit](https://github.com/rcrdk/agent-kit).
-
----
+More: [developer tools](./README-DX.md) · [Claude Code setup](./README-AGENTS.md)
 
 ## 📄 License
 
