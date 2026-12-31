@@ -67,7 +67,7 @@ describe('UseAudioTranscription', () => {
 
 		await expect(transcribeBlob(result)).rejects.toThrow(errorMessage)
 
-		expect(onError).toHaveBeenCalledWith(errorMessage)
+		expect(onError).toHaveBeenCalledExactlyOnceWith(errorMessage)
 	})
 
 	it('should call "onError" with "AUDIO_TRANSCRIPTION_ERROR_MESSAGES.EMPTY" when text is missing', async () => {
@@ -78,7 +78,7 @@ describe('UseAudioTranscription', () => {
 
 		await expect(transcribeBlob(result)).rejects.toThrow(AUDIO_TRANSCRIPTION_ERROR_MESSAGES.EMPTY)
 
-		expect(onError).toHaveBeenCalledWith(AUDIO_TRANSCRIPTION_ERROR_MESSAGES.EMPTY)
+		expect(onError).toHaveBeenCalledExactlyOnceWith(AUDIO_TRANSCRIPTION_ERROR_MESSAGES.EMPTY)
 	})
 
 	it('should call "onError" with "AUDIO_TRANSCRIPTION_ERROR_MESSAGES.UNEXPECTED" when "transcribeAction" throws a non-Error value', async () => {

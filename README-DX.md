@@ -164,7 +164,7 @@ Config: [`tsconfig.json`](./tsconfig.json)
 | Path alias        | `@/*` → `./src/*`                                  |
 | Emit              | Off (`noEmit: true` — Next.js handles compilation) |
 
-Run `pnpm typecheck` and `pnpm test:run` locally or rely on the **pre-push** hook.
+Run `pnpm typecheck` and `pnpm test:run` locally or rely on the **pre-push** hook. On GitHub, [ci.yml](./.github/workflows/ci.yml) runs the format check, lint, typecheck, tests, and build on every pull request.
 
 ---
 

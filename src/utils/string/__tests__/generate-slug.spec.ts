@@ -7,6 +7,9 @@ describe('GenerateSlug', () => {
 		['null input', null],
 		['undefined input', undefined],
 		['empty string', ''],
+		['whitespace', '   '],
+		['symbols only', '!!!'],
+		['text without latin letters', 'Москва центр'],
 	] as const)('should return null for %s', (_label, input) => {
 		expect(generateSlug(input)).toBeNull()
 	})
@@ -20,16 +23,14 @@ describe('GenerateSlug', () => {
 		expect(generateSlug(input)).toBe(expected)
 	})
 
-	it('should return an empty string for whitespace-only input', () => {
-		expect(generateSlug('   ')).toBe('')
-	})
-
 	it.each([
 		['numeric segments', 'Room 404', 'room-404'],
 		['emoji and symbols', 'Hello 🚀 World!!!', 'hello-world'],
-		['german umlauts', 'Müller Straße', 'muller-strae'],
-		['cyrillic text', 'Москва центр', '-'],
-		['multiple consecutive separators', '---foo---bar---', '-foo-bar-'],
+		['german umlauts', 'Müller Straße', 'muller-strasse'],
+		['letters without a separate accent', 'Łódź Ærø', 'lodz-aero'],
+		['slashes and underscores', 'foo/bar snake_case', 'foo-bar-snake-case'],
+		['apostrophes', "Don't stop", 'dont-stop'],
+		['multiple consecutive separators', '---foo---bar---', 'foo-bar'],
 	] as const)('should handle %s', (_label, input, expected) => {
 		expect(generateSlug(input)).toBe(expected)
 	})

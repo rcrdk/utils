@@ -35,7 +35,9 @@ INDEXED_DB_CONFIG.DB_NAME
 INDEXED_DB_CONFIG.STORES
 ```
 
-Configure stores before using `@/hooks/use-indexed-db`.
+Configure stores before using `@/hooks/use-indexed-db`. Raise `DB_VERSION` when you add a store.
+
+On an upgrade, a store with `isDisposable: true` is created again, empty. Use it for caches. A store with `isDisposable: false` keeps its data, and its `options` do not change. To change them, write the migration in `@/lib/indexeddb`.
 
 ### TanStack Query
 

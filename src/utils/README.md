@@ -36,7 +36,7 @@ Copy-paste utility snippets organized by domain. Each file exports one or more `
 | ---------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `validated-actions.ts` | `validatedActionWithUser`, `actionWithUser` | Server action wrappers with Auth.js session checks, optional Zod validation, and unauthorized redirect |
 
-Requires auth setup in `@/lib/auth` for `validated-actions`. Unauthenticated calls redirect to `AUTH_CONFIG.LOGIN_PATH` unless `disableRedirectOnError` is set.
+Requires auth setup in `@/lib/auth` for `validated-actions`. Unauthenticated calls redirect to `AUTH_CONFIG.LOGIN_PATH` unless `disableRedirectOnError` is set. The session is checked before the input.
 
 ### `app/`
 
@@ -83,11 +83,27 @@ const saveTask = validatedActionWithUser(taskSchema, async (data, user) => {
 
 const loadProfile = actionWithUser(async (user) => user.email)
 
-// return null instead of redirecting when unauthenticated
+// return { success: false, error: 'UNAUTHORIZED' } instead of redirecting
 const loadProfileSilently = actionWithUser(async (user) => user.email, {
   disableRedirectOnError: true,
 })
+
+const result = await saveTask({ title: 'Follow up' })
+
+if (result.success) showTask(result.data)
+else if (result.error === 'VALIDATION') showFieldErrors(result.fieldErrors)
 ```
+
+Both return an `ActionResult`:
+
+| Result                                                 | When                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| `{ success: true, data }`                              | The action finished                                        |
+| `{ success: false, error: 'VALIDATION', fieldErrors }` | The input is invalid. Only in `validatedActionWithUser`    |
+| `{ success: false, error: 'UNAUTHORIZED' }`            | No session, with `disableRedirectOnError`                  |
+| `{ success: false, error: 'UNEXPECTED' }`              | The session or the action failed. `reportError` was called |
+
+`redirect` and `notFound` work inside the action.
 
 ## Adding a new util
 

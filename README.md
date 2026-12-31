@@ -16,6 +16,8 @@ pnpm install
 pnpm dev
 ```
 
+A production build needs `AUTH_SECRET`, `AUTH_GOOGLE_ID`, and `AUTH_GOOGLE_SECRET`. See [.env.example](./.env.example). Set `SKIP_ENV_VALIDATION=true` to build without them.
+
 Open [http://localhost:3000](http://localhost:3000). For Claude Code, see [README-AGENTS.md](./README-AGENTS.md).
 
 ## Scripts
@@ -40,7 +42,7 @@ src/
 ├── components/   # Shared React components
 ├── config/       # App configuration (auth routes, IndexedDB)
 ├── hooks/        # Shared React hooks
-├── lib/          # Third-party wrappers (auth, Sentry)
+├── lib/          # Third-party wrappers (auth, Sentry, TanStack Query, IndexedDB)
 ├── types/        # Shared TypeScript types
 ├── utils/        # Pure utility functions
 └── styles/       # Global CSS and design tokens
@@ -53,7 +55,7 @@ src/
 | [Utils](./src/utils/README.md)           | Pure helpers by domain — `groupBy`, `generateSlug`, `cn`, authenticated server action wrappers      |
 | [Components](./src/components/README.md) | Shared React components — conventions, index, and usage (e.g. polymorphic `Text` with an `as` prop) |
 | [Hooks](./src/hooks/README.md)           | Shared React hooks — debounce, storage, observers, geolocation, IndexedDB, and more                 |
-| [Lib](./src/lib/README.md)               | Third-party integrations — Auth.js and Sentry wrappers                                              |
+| [Lib](./src/lib/README.md)               | Third-party integrations — Auth.js, Sentry, TanStack Query, and IndexedDB wrappers                  |
 | [Auth](./src/lib/auth/README.md)         | Google OAuth setup, session helpers, and protected action integration                               |
 | [Sentry](./src/lib/sentry/README.md)     | Error reporting and Sentry SDK configuration                                                        |
 | [Config](./src/config/README.md)         | Shared constants — auth route paths and IndexedDB store config                                      |

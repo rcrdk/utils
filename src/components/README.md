@@ -16,6 +16,7 @@ See [react-components](../../.claude/rules/rcrdk/react-components.md) for full r
 
 | File                                 | Export                  | Description                                   |
 | ------------------------------------ | ----------------------- | --------------------------------------------- |
+| `auth/sign-out-button.tsx`           | `SignOutButton`         | Clears the query cache and signs out          |
 | `examples/polymorphic-component.tsx` | `PolymorphicComponent`  | Polymorphic component with an `as` prop       |
 | `examples/audio-recorder/`           | `AudioRecorder`         | Microphone recorder with transcription wiring |
 | `providers/tanstack-query.tsx`       | `TanstackQueryProvider` | TanStack Query client with IndexedDB restore  |
@@ -48,7 +49,15 @@ import { TanstackQueryProvider } from '@/components/providers/tanstack-query'
 ;<TanstackQueryProvider>{children}</TanstackQueryProvider>
 ```
 
-Returns `null` until the IndexedDB cache restore completes (unless `SKIP_CACHE_RESTORE=true`).
+Children render at once, also on the server. Queries start after the IndexedDB cache is restored (unless `NEXT_PUBLIC_SKIP_CACHE_RESTORE=true`).
+
+### `SignOutButton` — sign out without leaving saved data
+
+```tsx
+import { SignOutButton } from '@/components/auth/sign-out-button'
+
+;<SignOutButton>Sign out</SignOutButton>
+```
 
 ### `AudioRecorder` — record and transcribe audio
 

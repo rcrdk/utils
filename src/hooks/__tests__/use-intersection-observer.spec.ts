@@ -158,6 +158,14 @@ describe('UseIntersectionObserver', () => {
 		expect(observerInstances.at(0)?.observe).toHaveBeenCalledWith(defaultParams.ref.current)
 	})
 
+	it('should keep the same observer when an inline "threshold" array has the same values', () => {
+		const { rerender } = renderHook(() => useIntersectionObserver({ ...defaultParams, threshold: [0, 1] }))
+
+		rerender()
+
+		expect(observerInstances).toHaveLength(1)
+	})
+
 	it('should not observe when "ref.current" is null', () => {
 		const ref: RefObject<Element | null> = { current: null }
 

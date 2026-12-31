@@ -31,17 +31,10 @@ export const useAudioTranscription = ({
 			try {
 				const result = await transcribeAction(blob)
 
-				if (typeof result === 'string') {
-					onError?.(result)
-					throw new Error(result)
-				}
+				if (typeof result === 'string') throw new Error(result)
 
 				const transcribedText = result?.text
-				if (!transcribedText) {
-					const error = AUDIO_TRANSCRIPTION_ERROR_MESSAGES.EMPTY
-					onError?.(error)
-					throw new Error(error)
-				}
+				if (!transcribedText) throw new Error(AUDIO_TRANSCRIPTION_ERROR_MESSAGES.EMPTY)
 
 				onSuccess?.(transcribedText)
 				return transcribedText

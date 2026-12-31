@@ -67,13 +67,13 @@ Use the `classes` prop to target sub-elements:
 - **Discard** — cancels the current recording (also bound to Escape while recording)
 - **Transcribing** — disables the record button and shows the sending aria label
 
-Record button aria labels (Portuguese):
+Record button aria labels:
 
 | State        | Label                     |
 | ------------ | ------------------------- |
-| Idle         | `Gravar áudio`            |
-| Recording    | `Parar gravação e enviar` |
-| Transcribing | `Enviando áudio...`       |
+| Idle         | `Record audio`            |
+| Recording    | `Stop recording and send` |
+| Transcribing | `Sending audio...`        |
 
 ## Hooks
 

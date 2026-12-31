@@ -9,6 +9,15 @@ type UseResizeObserverParams = {
 
 const isResizeObserverSupported = () => typeof window !== 'undefined' && 'ResizeObserver' in window
 
+const getSize = (entry: ResizeObserverEntry, box: ResizeObserverBoxOptions) => {
+	if (box === 'content-box') return { width: entry.contentRect.width, height: entry.contentRect.height }
+
+	const boxSizes = box === 'border-box' ? entry.borderBoxSize : entry.devicePixelContentBoxSize
+	const boxSize = boxSizes.at(0)
+
+	return { width: boxSize?.inlineSize ?? null, height: boxSize?.blockSize ?? null }
+}
+
 export const useResizeObserver = ({ ref, enabled = true, box = 'content-box' }: UseResizeObserverParams) => {
 	const [entry, setEntry] = useState<ResizeObserverEntry | null>(null)
 
@@ -29,8 +38,7 @@ export const useResizeObserver = ({ ref, enabled = true, box = 'content-box' }: 
 		return () => observer.disconnect()
 	}, [ref, enabled, box])
 
-	const width = entry?.contentRect.width ?? null
-	const height = entry?.contentRect.height ?? null
+	const { width, height } = entry ? getSize(entry, box) : { width: null, height: null }
 
 	return { entry, width, height }
 }

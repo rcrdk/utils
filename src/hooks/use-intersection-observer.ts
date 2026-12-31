@@ -20,10 +20,15 @@ export const useIntersectionObserver = ({
 }: UseIntersectionObserverParams) => {
 	const [entry, setEntry] = useState<IntersectionObserverEntry | null>(null)
 
+	// Compares by value, because an inline array is new on every render.
+	const thresholdKey = JSON.stringify(threshold)
+
 	useEffect(() => {
 		const element = ref.current
 
 		if (!enabled || !element || !isIntersectionObserverSupported()) return
+
+		const observerThreshold = JSON.parse(thresholdKey) as number | number[]
 
 		const observer = new IntersectionObserver(
 			(entries) => {
@@ -32,13 +37,13 @@ export const useIntersectionObserver = ({
 
 				setEntry(observerEntry)
 			},
-			{ root, rootMargin, threshold },
+			{ root, rootMargin, threshold: observerThreshold },
 		)
 
 		observer.observe(element)
 
 		return () => observer.disconnect()
-	}, [ref, enabled, root, rootMargin, threshold])
+	}, [ref, enabled, root, rootMargin, thresholdKey])
 
 	const isIntersecting = entry?.isIntersecting ?? false
 

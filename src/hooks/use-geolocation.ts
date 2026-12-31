@@ -2,6 +2,9 @@ import { useCallback, useRef, useState } from 'react'
 
 import { reportError } from '@/lib/sentry/report-error'
 
+const FAILURE_MESSAGE = 'Failed to retrieve location'
+const NOT_SUPPORTED_MESSAGE = 'Geolocation is not supported'
+
 type Coordinates = {
 	lat: string
 	lng: string
@@ -9,6 +12,7 @@ type Coordinates = {
 
 export const useGeolocation = () => {
 	const [location, setLocation] = useState<Coordinates | null>(null)
+	const [error, setError] = useState<string | null>(null)
 	const [isRequestingLocation, setIsRequestingLocation] = useState(false)
 	const hasRequestedRef = useRef(false)
 
@@ -16,13 +20,15 @@ export const useGeolocation = () => {
 		const isSupported = typeof window !== 'undefined' && 'geolocation' in navigator
 
 		if (!isSupported) {
-			reportError({ error: 'Geolocation is not supported', message: 'Failed to retrieve location' })
+			setError(NOT_SUPPORTED_MESSAGE)
+			reportError({ error: NOT_SUPPORTED_MESSAGE, message: FAILURE_MESSAGE })
 			return
 		}
 
 		if (hasRequestedRef.current) return
 		hasRequestedRef.current = true
 
+		setError(null)
 		setIsRequestingLocation(true)
 
 		navigator.geolocation.getCurrentPosition(
@@ -32,10 +38,11 @@ export const useGeolocation = () => {
 				setIsRequestingLocation(false)
 			},
 			(geoError) => {
-				reportError({
-					error: geoError?.message ?? 'Failed to retrieve location',
-					message: 'Failed to retrieve location',
-				})
+				const errorMessage = geoError.message || FAILURE_MESSAGE
+
+				hasRequestedRef.current = false
+				setError(errorMessage)
+				reportError({ error: errorMessage, message: FAILURE_MESSAGE })
 				setIsRequestingLocation(false)
 			},
 		)
@@ -43,6 +50,7 @@ export const useGeolocation = () => {
 
 	return {
 		location,
+		error,
 		isRequestingLocation,
 		onRequestLocation,
 	}

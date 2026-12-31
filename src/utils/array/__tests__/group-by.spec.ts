@@ -74,6 +74,21 @@ describe('GroupBy', () => {
 		expect(grouped.false).toHaveLength(1)
 	})
 
+	it.each(['constructor', 'toString', '__proto__'])('should group by the inherited name "%s"', (status) => {
+		const items = [
+			{ status, id: 1 },
+			{ status, id: 2 },
+		]
+
+		expect(Object.entries(groupBy(items, 'status'))).toEqual([[status, items]])
+	})
+
+	it('should keep numeric and text versions of the same key in one group', () => {
+		const items: { code: string | number }[] = [{ code: 1 }, { code: '1' }]
+
+		expect(groupBy(items, 'code')[1]).toHaveLength(2)
+	})
+
 	it('should not mutate the input collection', () => {
 		const items = [
 			{ status: 'open', id: 1 },
