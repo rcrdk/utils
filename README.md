@@ -71,3 +71,9 @@ src/
 - **Commits**: [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): subject`)
 
 Coding rules and skills are committed under [.claude/](./.claude/) and come from [agent-kit](https://github.com/rcrdk/agent-kit).
+
+---
+
+## 📄 License
+
+[MIT](LICENSE). The agent-kit files in `.claude/` keep the licenses listed in [their credits](.claude/skills/rcrdk-licenses.md).
